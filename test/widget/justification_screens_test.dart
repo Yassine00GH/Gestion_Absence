@@ -78,5 +78,44 @@ void main() {
       ),
     ).called(1);
   });
+
+  testWidgets(
+      'TeacherJustificationsScreen opens attachment preview dialog when attachment is tapped',
+      (WidgetTester tester) async {
+    final withAttachment = JustificationEntity(
+      id: 'justif-2',
+      attendanceId: 'att-2',
+      studentId: 'st-1',
+      studentName: 'Aziz Etudiant',
+      subjectName: 'Développement Flutter',
+      reason: 'Certificat médical',
+      filePath: 'st-1/certificat_medical.pdf',
+      fileUrl: 'https://example.supabase.co/storage/v1/object/sign/justifications/st-1/certificat_medical.pdf?token=abc',
+      status: 'pending',
+      createdAt: now,
+    );
+
+    when(() => mockRepository.getTeacherPendingJustifications())
+        .thenAnswer((_) async => [withAttachment]);
+
+    await tester.pumpWidget(
+      ChangeNotifierProvider<JustificationProvider>.value(
+        value: provider,
+        child: const MaterialApp(
+          home: TeacherJustificationsScreen(),
+        ),
+      ),
+    );
+
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('attachment_preview_button')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('attachment_preview_button')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Pièce justificative'), findsOneWidget);
+    expect(find.text('certificat_medical.pdf'), findsOneWidget);
+    expect(find.text('Ouvrir le fichier (PDF / Navigateur)'), findsOneWidget);
+  });
 }
 

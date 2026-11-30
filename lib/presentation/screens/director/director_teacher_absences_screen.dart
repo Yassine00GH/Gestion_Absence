@@ -4,6 +4,7 @@ import 'package:projet_absence/domain/entities/teacher_absence_entity.dart';
 import 'package:projet_absence/domain/entities/user_role.dart';
 import 'package:projet_absence/presentation/providers/director_provider.dart';
 import 'package:projet_absence/presentation/providers/teacher_absence_provider.dart';
+import 'package:projet_absence/presentation/widgets/attachment_preview_button.dart';
 import 'package:provider/provider.dart';
 
 /// Director screen for managing teacher absences, reviewing justifications
@@ -658,21 +659,13 @@ class _DirectorTeacherAbsencesScreenState
                     const SizedBox(height: 4),
                     Text(item.justificationReason!,
                         style: const TextStyle(fontSize: 13)),
-                    if (item.justificationFilePath != null) ...[
-                      const SizedBox(height: 6),
-                      Row(
-                        children: [
-                          const Icon(Icons.attach_file,
-                              size: 14, color: Colors.blue),
-                          const SizedBox(width: 4),
-                          Text(
-                            'Pièce justificative fournie',
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: Colors.blue.shade700,
-                            ),
-                          ),
-                        ],
+                    if (item.justificationFileUrl != null ||
+                        item.justificationFilePath != null) ...[
+                      const SizedBox(height: 8),
+                      AttachmentPreviewButton(
+                        fileUrl: item.justificationFileUrl,
+                        filePath: item.justificationFilePath,
+                        label: 'Voir la pièce justificative',
                       ),
                     ],
                   ],

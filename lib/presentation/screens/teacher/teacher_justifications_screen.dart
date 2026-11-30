@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:projet_absence/presentation/providers/justification_provider.dart';
+import 'package:projet_absence/presentation/widgets/attachment_preview_button.dart';
 import 'package:provider/provider.dart';
 
 /// Screen allowing teachers to review pending absence justifications.
@@ -137,22 +138,12 @@ class _TeacherJustificationsScreenState
                                 ],
                               ),
                             ),
-                            if (item.fileUrl != null) ...[
-                              const SizedBox(height: 8),
-                              Row(
-                                children: [
-                                  const Icon(Icons.attach_file,
-                                      size: 16, color: Colors.blue),
-                                  const SizedBox(width: 4),
-                                  Text(
-                                    'Pièce jointe fournie',
-                                    style: TextStyle(
-                                      color: Colors.blue.shade700,
-                                      fontWeight: FontWeight.w500,
-                                      fontSize: 13,
-                                    ),
-                                  ),
-                                ],
+                            if (item.fileUrl != null || item.filePath != null) ...[
+                              const SizedBox(height: 10),
+                              AttachmentPreviewButton(
+                                fileUrl: item.fileUrl,
+                                filePath: item.filePath,
+                                label: 'Voir la pièce jointe fournie',
                               ),
                             ],
                             const SizedBox(height: 16),

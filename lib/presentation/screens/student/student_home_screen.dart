@@ -7,6 +7,7 @@ import 'package:projet_absence/domain/entities/session_entity.dart';
 import 'package:projet_absence/presentation/providers/auth_provider.dart';
 import 'package:projet_absence/presentation/providers/justification_provider.dart';
 import 'package:projet_absence/presentation/providers/student_provider.dart';
+import 'package:projet_absence/presentation/widgets/attachment_preview_button.dart';
 import 'package:projet_absence/presentation/widgets/interactive_calendar_bar.dart';
 import 'package:provider/provider.dart';
 
@@ -1141,9 +1142,7 @@ void showStudentJustificationDialog(
                       onPressed: () {
                         setDialogState(() {
                           selectedFileName = 'certificat_medical.pdf';
-                          selectedFileBytes = [
-                            0x25, 0x50, 0x44, 0x46, 0x2D, 0x31, 0x2E, 0x34
-                          ];
+                          selectedFileBytes = buildValidSamplePdfBytes();
                         });
                       },
                     ),
@@ -1305,21 +1304,12 @@ class _JustificationsTab extends StatelessWidget {
                           'Mon motif : ${item.reason}',
                           style: const TextStyle(fontWeight: FontWeight.w500),
                         ),
-                        if (item.filePath != null) ...[
-                          const SizedBox(height: 4),
-                          Row(
-                            children: [
-                              const Icon(Icons.attach_file,
-                                  size: 14, color: Colors.blue),
-                              const SizedBox(width: 4),
-                              Text(
-                                'Pièce jointe attachée',
-                                style: TextStyle(
-                                  color: Colors.blue.shade700,
-                                  fontSize: 12,
-                                ),
-                              ),
-                            ],
+                        if (item.fileUrl != null || item.filePath != null) ...[
+                          const SizedBox(height: 8),
+                          AttachmentPreviewButton(
+                            fileUrl: item.fileUrl,
+                            filePath: item.filePath,
+                            label: 'Voir ma pièce jointe',
                           ),
                         ],
                         if (item.teacherComment != null &&

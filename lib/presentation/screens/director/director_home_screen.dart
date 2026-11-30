@@ -10,6 +10,7 @@ import 'package:projet_absence/presentation/screens/director/director_ai_assista
 import 'package:projet_absence/presentation/screens/director/director_audit_screen.dart';
 import 'package:projet_absence/presentation/screens/director/director_schedule_screen.dart';
 import 'package:projet_absence/presentation/screens/director/director_teacher_absences_screen.dart';
+import 'package:projet_absence/presentation/widgets/attachment_preview_button.dart';
 import 'package:provider/provider.dart';
 
 /// Director Home Screen with 3 main management tabs:
@@ -1811,22 +1812,12 @@ class _ArbitrationTab extends StatelessWidget {
                           ),
                         ),
                       ],
-                      if (item.filePath != null) ...[
-                        const SizedBox(height: 8),
-                        Row(
-                          children: [
-                            const Icon(Icons.attach_file,
-                                size: 16, color: Colors.blue),
-                            const SizedBox(width: 4),
-                            Text(
-                              'Pièce justificative fournie',
-                              style: TextStyle(
-                                color: Colors.blue.shade700,
-                                fontWeight: FontWeight.w500,
-                                fontSize: 12,
-                              ),
-                            ),
-                          ],
+                      if (item.fileUrl != null || item.filePath != null) ...[
+                        const SizedBox(height: 10),
+                        AttachmentPreviewButton(
+                          fileUrl: item.fileUrl,
+                          filePath: item.filePath,
+                          label: 'Voir la pièce justificative',
                         ),
                       ],
                       const SizedBox(height: 14),

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:projet_absence/domain/entities/teacher_absence_entity.dart';
 import 'package:projet_absence/presentation/providers/teacher_absence_provider.dart';
+import 'package:projet_absence/presentation/widgets/attachment_preview_button.dart';
 import 'package:provider/provider.dart';
 
 /// Teacher screen displaying recorded teacher absences, the 24-hour justification
@@ -140,9 +141,9 @@ class _TeacherAbsencesScreenState extends State<TeacherAbsencesScreen> {
                         onPressed: () {
                           setDialogState(() {
                             selectedFileName = 'justificatif_enseignant.pdf';
-                            selectedFileBytes = [
-                              0x25, 0x50, 0x44, 0x46, 0x2D, 0x31, 0x2E, 0x34
-                            ];
+                            selectedFileBytes = buildValidSamplePdfBytes(
+                              title: 'Justificatif d absence Enseignant',
+                            );
                           });
                         },
                       ),
@@ -421,6 +422,15 @@ class _TeacherAbsencesScreenState extends State<TeacherAbsencesScreen> {
                                       Text(
                                         'Mon justificatif : ${item.justificationReason}',
                                         style: const TextStyle(fontSize: 13),
+                                      ),
+                                    ],
+                                    if (item.justificationFileUrl != null ||
+                                        item.justificationFilePath != null) ...[
+                                      const SizedBox(height: 8),
+                                      AttachmentPreviewButton(
+                                        fileUrl: item.justificationFileUrl,
+                                        filePath: item.justificationFilePath,
+                                        label: 'Voir ma pièce jointe',
                                       ),
                                     ],
                                     if (item.directorComment != null &&
