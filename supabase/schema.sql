@@ -184,6 +184,34 @@ CREATE TRIGGER check_self_role_change
     BEFORE UPDATE ON public.profiles
     FOR EACH ROW EXECUTE FUNCTION public.prevent_self_role_change();
 
+-- Trigger empêchant deux séances de se chevaucher pour le même enseignant ou la même classe
+CREATE OR REPLACE FUNCTION public.prevent_overlapping_sessions()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+    IF EXISTS (
+        SELECT 1
+        FROM public.sessions s
+        WHERE s.id IS DISTINCT FROM NEW.id
+          AND s.starts_at < NEW.ends_at
+          AND s.ends_at > NEW.starts_at
+          AND (s.teacher_id = NEW.teacher_id OR s.class_id = NEW.class_id)
+    ) THEN
+        RAISE EXCEPTION 'Conflit d''horaire : deux séances ne peuvent pas être programmées en même temps pour le même enseignant ou la même classe.';
+    END IF;
+    RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_prevent_overlapping_sessions ON public.sessions;
+CREATE TRIGGER trg_prevent_overlapping_sessions
+    BEFORE INSERT OR UPDATE OF teacher_id, class_id, starts_at, ends_at ON public.sessions
+    FOR EACH ROW
+    EXECUTE FUNCTION public.prevent_overlapping_sessions();
+
 -- =============================================================================
 -- 3. ACTIVATION DU ROW LEVEL SECURITY (RLS) SUR TOUTES LES TABLES
 -- =============================================================================

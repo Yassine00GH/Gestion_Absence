@@ -102,6 +102,28 @@ class TeacherProvider extends ChangeNotifier {
     required DateTime startsAt,
     required DateTime endsAt,
   }) async {
+    if (!endsAt.isAfter(startsAt)) {
+      _errorMessage =
+          'L\'heure de fin doit être postérieure à l\'heure de début.';
+      notifyListeners();
+      return false;
+    }
+
+    final conflict = findConflictingSession(
+      startsAt: startsAt,
+      endsAt: endsAt,
+    );
+    if (conflict != null) {
+      final startStr =
+          '${conflict.startsAt.hour.toString().padLeft(2, '0')}:${conflict.startsAt.minute.toString().padLeft(2, '0')}';
+      final endStr =
+          '${conflict.endsAt.hour.toString().padLeft(2, '0')}:${conflict.endsAt.minute.toString().padLeft(2, '0')}';
+      _errorMessage =
+          'Conflit d\'horaire : vous avez déjà "${conflict.subjectName}" (${conflict.className}) de $startStr à $endStr. Deux séances ne peuvent pas être programmées en même temps.';
+      notifyListeners();
+      return false;
+    }
+
     _isLoading = true;
     _errorMessage = null;
     notifyListeners();
@@ -123,6 +145,21 @@ class TeacherProvider extends ChangeNotifier {
       notifyListeners();
       return false;
     }
+  }
+
+  /// Returns an existing session of the teacher that overlaps `[startsAt, endsAt]`,
+  /// or `null` if the time slot is free. Adjacent sessions (end == next start) are allowed.
+  SessionEntity? findConflictingSession({
+    required DateTime startsAt,
+    required DateTime endsAt,
+  }) {
+    for (final existing in _sessions) {
+      if (startsAt.isBefore(existing.endsAt) &&
+          endsAt.isAfter(existing.startsAt)) {
+        return existing;
+      }
+    }
+    return null;
   }
 
   Future<bool> setSessionStatus(String sessionId, String status) async {

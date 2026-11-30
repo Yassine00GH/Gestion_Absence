@@ -116,12 +116,40 @@ class SupabaseTeacherRemoteDataSource implements TeacherRemoteDataSource {
         throw const AuthFailure('Session expirée.');
       }
 
+      if (!endsAt.isAfter(startsAt)) {
+        throw const ServerFailure(
+          'L\'heure de fin doit être postérieure à l\'heure de début.',
+        );
+      }
+
+      final startsUtc = startsAt.toUtc().toIso8601String();
+      final endsUtc = endsAt.toUtc().toIso8601String();
+
+      // Vérifie qu'aucune autre séance ne se chevauche pour cet enseignant ou cette classe
+      final overlapping = await client
+          .from('sessions')
+          .select('id, teacher_id, class_id')
+          .or('teacher_id.eq.$currentUserId,class_id.eq.$classId')
+          .lt('starts_at', endsUtc)
+          .gt('ends_at', startsUtc)
+          .limit(1);
+
+      if (overlapping.isNotEmpty) {
+        final conflict = overlapping.first;
+        final isSameTeacher = conflict['teacher_id'] == currentUserId;
+        throw ServerFailure(
+          isSameTeacher
+              ? 'Conflit d\'horaire : vous avez déjà une séance prévue sur ce créneau. Deux séances ne peuvent pas être programmées en même temps.'
+              : 'Conflit d\'horaire : cette classe a déjà une séance programmée sur ce créneau avec un autre enseignant.',
+        );
+      }
+
       final inserted = await client.from('sessions').insert({
         'class_id': classId,
         'subject_id': subjectId,
         'teacher_id': currentUserId,
-        'starts_at': startsAt.toUtc().toIso8601String(),
-        'ends_at': endsAt.toUtc().toIso8601String(),
+        'starts_at': startsUtc,
+        'ends_at': endsUtc,
         'status': 'planned',
       }).select('''
         id,

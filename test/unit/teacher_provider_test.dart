@@ -95,6 +95,67 @@ void main() {
       expect(provider.sessions.any((s) => s.id == 'sess-1'), isTrue);
     });
 
+    test('createSession rejects overlapping session at the same time', () async {
+      provider.setSessionsForTesting([testSession]);
+
+      // Exact same slot or overlapping slot
+      final success = await provider.createSession(
+        classId: 'c1',
+        subjectId: 's1',
+        startsAt: now.add(const Duration(minutes: 30)),
+        endsAt: now.add(const Duration(hours: 2, minutes: 30)),
+      );
+
+      expect(success, isFalse);
+      expect(provider.errorMessage, contains('Conflit d\'horaire'));
+      expect(provider.sessions.length, 1);
+      verifyNever(
+        () => mockRepository.createSession(
+          classId: any(named: 'classId'),
+          subjectId: any(named: 'subjectId'),
+          startsAt: any(named: 'startsAt'),
+          endsAt: any(named: 'endsAt'),
+        ),
+      );
+    });
+
+    test('createSession allows adjacent back-to-back session', () async {
+      provider.setSessionsForTesting([testSession]);
+      final nextStart = now.add(const Duration(hours: 2));
+      final nextEnd = now.add(const Duration(hours: 4));
+      final nextSession = SessionEntity(
+        id: 'sess-2',
+        classId: 'c1',
+        className: 'DSI3-A',
+        subjectId: 's1',
+        subjectName: 'Flutter',
+        teacherId: 't1',
+        startsAt: nextStart,
+        endsAt: nextEnd,
+        status: 'planned',
+      );
+
+      when(
+        () => mockRepository.createSession(
+          classId: 'c1',
+          subjectId: 's1',
+          startsAt: nextStart,
+          endsAt: nextEnd,
+        ),
+      ).thenAnswer((_) async => nextSession);
+
+      final success = await provider.createSession(
+        classId: 'c1',
+        subjectId: 's1',
+        startsAt: nextStart,
+        endsAt: nextEnd,
+      );
+
+      expect(success, isTrue);
+      expect(provider.sessions.length, 2);
+      expect(provider.errorMessage, isNull);
+    });
+
     test('updateSessionStatus toggles session between open and closed', () async {
       when(
         () => mockRepository.updateSessionStatus(

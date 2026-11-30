@@ -169,5 +169,39 @@ void main() {
 
     expect(find.text('Export CSV généré et copié dans le presse-papiers !'), findsOneWidget);
   });
+
+  testWidgets(
+      'Create session dialog shows inline validation error when overlapping an existing session',
+      (WidgetTester tester) async {
+    await authProvider.signIn(email: 'prof@test.tn', password: '123');
+
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider<AuthProvider>.value(value: authProvider),
+          ChangeNotifierProvider<TeacherProvider>.value(value: teacherProvider),
+        ],
+        child: const MaterialApp(
+          home: TeacherHomeScreen(),
+        ),
+      ),
+    );
+
+    await tester.pumpAndSettle();
+
+    // Open "Nouvelle séance" dialog (defaults to today 08:30 - 10:30, which matches testSession)
+    await tester.tap(find.text('Nouvelle séance'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Créer une séance'), findsOneWidget);
+
+    // Tap "Créer" -> inline overlap validation error must appear and dialog stays open
+    await tester.tap(find.byKey(const Key('confirm_create_session_button')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('session_validation_error')), findsOneWidget);
+    expect(find.textContaining('Conflit d\'horaire'), findsOneWidget);
+    expect(find.text('Créer une séance'), findsOneWidget);
+  });
 }
 

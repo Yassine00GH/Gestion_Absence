@@ -210,12 +210,15 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen> {
     DateTime selectedDate = DateTime.now();
     TimeOfDay startTime = const TimeOfDay(hour: 8, minute: 30);
     TimeOfDay endTime = const TimeOfDay(hour: 10, minute: 30);
+    String? validationError;
+    bool isSubmitting = false;
 
     showDialog<void>(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) {
           final dateFormat = DateFormat('dd/MM/yyyy');
+          final timeFmt = DateFormat('HH:mm');
 
           return AlertDialog(
             title: const Text('Créer une séance'),
@@ -224,6 +227,39 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  if (validationError != null) ...[
+                    Container(
+                      key: const Key('session_validation_error'),
+                      margin: const EdgeInsets.only(bottom: 12),
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: Colors.red.shade50,
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: Colors.red.shade300),
+                      ),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Icon(
+                            Icons.error_outline,
+                            size: 18,
+                            color: Colors.red.shade700,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              validationError!,
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                color: Colors.red.shade900,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                   DropdownButtonFormField<TeachingAssignmentEntity>(
                     initialValue: selectedAssignment,
                     isExpanded: true,
@@ -242,7 +278,10 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen> {
                     }).toList(),
                     onChanged: (val) {
                       if (val != null) {
-                        setDialogState(() => selectedAssignment = val);
+                        setDialogState(() {
+                          selectedAssignment = val;
+                          validationError = null;
+                        });
                       }
                     },
                   ),
@@ -260,7 +299,10 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen> {
                         lastDate: DateTime.now().add(const Duration(days: 120)),
                       );
                       if (picked != null) {
-                        setDialogState(() => selectedDate = picked);
+                        setDialogState(() {
+                          selectedDate = picked;
+                          validationError = null;
+                        });
                       }
                     },
                   ),
@@ -279,7 +321,10 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen> {
                               initialTime: startTime,
                             );
                             if (picked != null) {
-                              setDialogState(() => startTime = picked);
+                              setDialogState(() {
+                                startTime = picked;
+                                validationError = null;
+                              });
                             }
                           },
                         ),
@@ -297,7 +342,10 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen> {
                               initialTime: endTime,
                             );
                             if (picked != null) {
-                              setDialogState(() => endTime = picked);
+                              setDialogState(() {
+                                endTime = picked;
+                                validationError = null;
+                              });
                             }
                           },
                         ),
@@ -309,47 +357,90 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen> {
             ),
             actions: [
               TextButton(
-                onPressed: () => Navigator.of(ctx).pop(),
+                onPressed: isSubmitting ? null : () => Navigator.of(ctx).pop(),
                 child: const Text('Annuler'),
               ),
               ElevatedButton(
-                onPressed: () async {
-                  final startsAt = DateTime(
-                    selectedDate.year,
-                    selectedDate.month,
-                    selectedDate.day,
-                    startTime.hour,
-                    startTime.minute,
-                  );
-                  final endsAt = DateTime(
-                    selectedDate.year,
-                    selectedDate.month,
-                    selectedDate.day,
-                    endTime.hour,
-                    endTime.minute,
-                  );
+                key: const Key('confirm_create_session_button'),
+                onPressed: isSubmitting
+                    ? null
+                    : () async {
+                        final startsAt = DateTime(
+                          selectedDate.year,
+                          selectedDate.month,
+                          selectedDate.day,
+                          startTime.hour,
+                          startTime.minute,
+                        );
+                        final endsAt = DateTime(
+                          selectedDate.year,
+                          selectedDate.month,
+                          selectedDate.day,
+                          endTime.hour,
+                          endTime.minute,
+                        );
 
-                  if (endsAt.isBefore(startsAt) ||
-                      endsAt.isAtSameMomentAs(startsAt)) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text(
-                          'L\'heure de fin doit être postérieure à l\'heure de début.',
+                        if (!endsAt.isAfter(startsAt)) {
+                          setDialogState(() {
+                            validationError =
+                                'L\'heure de fin doit être postérieure à l\'heure de début.';
+                          });
+                          return;
+                        }
+
+                        final conflict = provider.findConflictingSession(
+                          startsAt: startsAt,
+                          endsAt: endsAt,
+                        );
+                        if (conflict != null) {
+                          setDialogState(() {
+                            validationError =
+                                'Conflit d\'horaire : vous avez déjà "${conflict.subjectName}" (${conflict.className}) de ${timeFmt.format(conflict.startsAt)} à ${timeFmt.format(conflict.endsAt)}. Deux séances ne peuvent pas être programmées en même temps.';
+                          });
+                          return;
+                        }
+
+                        setDialogState(() {
+                          isSubmitting = true;
+                          validationError = null;
+                        });
+
+                        final ok = await provider.createSession(
+                          classId: selectedAssignment.classId,
+                          subjectId: selectedAssignment.subjectId,
+                          startsAt: startsAt,
+                          endsAt: endsAt,
+                        );
+
+                        if (!ctx.mounted) return;
+                        if (ok) {
+                          Navigator.of(ctx).pop();
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text('Séance créée avec succès.'),
+                                backgroundColor: Colors.green,
+                              ),
+                            );
+                          }
+                        } else {
+                          setDialogState(() {
+                            isSubmitting = false;
+                            validationError = provider.errorMessage ??
+                                'Impossible de créer la séance (conflit d\'horaire).';
+                          });
+                        }
+                      },
+                child: isSubmitting
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
                         ),
-                      ),
-                    );
-                    return;
-                  }
-
-                  Navigator.of(ctx).pop();
-                  await context.read<TeacherProvider>().createSession(
-                        classId: selectedAssignment.classId,
-                        subjectId: selectedAssignment.subjectId,
-                        startsAt: startsAt,
-                        endsAt: endsAt,
-                      );
-                },
-                child: const Text('Créer'),
+                      )
+                    : const Text('Créer'),
               ),
             ],
           );
