@@ -122,3 +122,4 @@ void main() {
     expect(find.text('Connexion'), findsWidgets);
   });
 }
+

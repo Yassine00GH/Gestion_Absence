@@ -30,7 +30,7 @@ CREATE TABLE IF NOT EXISTS public.profiles (
     email TEXT,
     full_name TEXT NOT NULL DEFAULT '',
     role TEXT NOT NULL DEFAULT 'student' CHECK (role IN ('student', 'teacher', 'director')),
-    is_active BOOLEAN NOT NULL DEFAULT true,
+    is_active BOOLEAN NOT NULL DEFAULT false,
     class_id UUID REFERENCES public.classes(id) ON DELETE SET NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
@@ -153,7 +153,7 @@ BEGIN
     );
 
     INSERT INTO public.profiles (id, email, full_name, role, is_active)
-    VALUES (NEW.id, NEW.email, user_full_name, safe_role, true);
+    VALUES (NEW.id, NEW.email, user_full_name, safe_role, false);
 
     RETURN NEW;
 END;
@@ -339,6 +339,14 @@ CREATE POLICY "sessions_update_teacher_or_director"
         OR (public.get_my_role() = 'teacher' AND teacher_id = auth.uid())
     )
     WITH CHECK (
+        public.get_my_role() = 'director'
+        OR (public.get_my_role() = 'teacher' AND teacher_id = auth.uid())
+    );
+
+-- Policy : Un enseignant peut supprimer ses propres séances ; le directeur peut tout supprimer.
+CREATE POLICY "sessions_delete_teacher_or_director"
+    ON public.sessions FOR DELETE
+    USING (
         public.get_my_role() = 'director'
         OR (public.get_my_role() = 'teacher' AND teacher_id = auth.uid())
     );

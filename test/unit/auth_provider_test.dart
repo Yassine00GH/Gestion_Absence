@@ -119,6 +119,36 @@ void main() {
       expect(authProvider.errorMessage, isNull);
     });
 
+    test('signUp with inactive account keeps user unauthenticated until director activation', () async {
+      const inactiveStudent = Profile(
+        id: 'user-inactive',
+        email: 'nouveau@iset.tn',
+        fullName: 'Nouveau Compte',
+        role: UserRole.student,
+        isActive: false,
+      );
+      when(
+        () => mockAuthRepository.signUp(
+          email: 'nouveau@iset.tn',
+          password: 'password123',
+          fullName: 'Nouveau Compte',
+          role: UserRole.student,
+        ),
+      ).thenAnswer((_) async => inactiveStudent);
+
+      final result = await authProvider.signUp(
+        email: 'nouveau@iset.tn',
+        password: 'password123',
+        fullName: 'Nouveau Compte',
+        role: UserRole.student,
+      );
+
+      expect(result, isTrue);
+      expect(authProvider.currentProfile, isNull);
+      expect(authProvider.isAuthenticated, isFalse);
+      expect(authProvider.pendingActivationMessage, isNotNull);
+    });
+
     test('signOut clears currentProfile', () async {
       when(
         () => mockAuthRepository.signIn(
@@ -141,3 +171,4 @@ void main() {
     });
   });
 }
+

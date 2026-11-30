@@ -1,78 +1,55 @@
 import 'package:flutter/material.dart';
-import 'package:projet_absence/core/constants/app_constants.dart';
+import 'package:projet_absence/presentation/screens/auth/auth_gate.dart';
+import 'package:projet_absence/presentation/screens/auth/login_screen.dart';
+import 'package:projet_absence/presentation/screens/auth/register_screen.dart';
+import 'package:projet_absence/presentation/screens/director/director_home_screen.dart';
+import 'package:projet_absence/presentation/screens/student/student_home_screen.dart';
+import 'package:projet_absence/presentation/screens/teacher/teacher_home_screen.dart';
 
 /// Named route constants and generator for the application.
 class AppRouter {
   AppRouter._();
 
   static const String home = '/';
+  static const String login = '/login';
+  static const String register = '/register';
+  static const String studentHome = '/student';
+  static const String teacherHome = '/teacher';
+  static const String directorHome = '/director';
 
   static Route<dynamic> onGenerateRoute(RouteSettings settings) {
     switch (settings.name) {
+      case login:
+        return MaterialPageRoute<void>(
+          builder: (_) => const LoginScreen(),
+          settings: settings,
+        );
+      case register:
+        return MaterialPageRoute<void>(
+          builder: (_) => const RegisterScreen(),
+          settings: settings,
+        );
+      case studentHome:
+        return MaterialPageRoute<void>(
+          builder: (_) => const StudentHomeScreen(),
+          settings: settings,
+        );
+      case teacherHome:
+        return MaterialPageRoute<void>(
+          builder: (_) => const TeacherHomeScreen(),
+          settings: settings,
+        );
+      case directorHome:
+        return MaterialPageRoute<void>(
+          builder: (_) => const DirectorHomeScreen(),
+          settings: settings,
+        );
       case home:
       default:
         return MaterialPageRoute<void>(
-          builder: (_) => const PhaseZeroHomeScreen(),
+          builder: (_) => const AuthGate(),
           settings: settings,
         );
     }
-  }
-}
-
-/// Initial home screen for Phase 0 verifying theme, French UI, and setup.
-class PhaseZeroHomeScreen extends StatelessWidget {
-  const PhaseZeroHomeScreen({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text(AppConstants.appTitle),
-      ),
-      body: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24.0),
-          child: Card(
-            child: Padding(
-              padding: const EdgeInsets.all(24.0),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    Icons.fact_check_outlined,
-                    size: 64,
-                    color: theme.colorScheme.primary,
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    AppConstants.appTitle,
-                    style: theme.textTheme.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.bold,
-                    ),
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    AppConstants.appSubtitle,
-                    style: theme.textTheme.bodyMedium,
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 20),
-                  Chip(
-                    avatar: Icon(
-                      Icons.check_circle_outline,
-                      color: theme.colorScheme.secondary,
-                    ),
-                    label: const Text('Environnement initialisé (Phase 0)'),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
   }
 }

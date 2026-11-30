@@ -48,6 +48,18 @@ class AppTheme {
           borderRadius: BorderRadius.circular(12),
         ),
       ),
+      navigationBarTheme: NavigationBarThemeData(
+        height: 68,
+        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+        labelTextStyle: WidgetStateProperty.resolveWith((states) {
+          final selected = states.contains(WidgetState.selected);
+          return TextStyle(
+            fontSize: 11,
+            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+            overflow: TextOverflow.ellipsis,
+          );
+        }),
+      ),
     );
   }
 }
