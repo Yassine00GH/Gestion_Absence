@@ -447,3 +447,5 @@ sequenceDiagram
         App->>Supa: INSERT notifications (Directeur)
         App-->>Etu: Statut Arbitrage direction
     end
+
+```
