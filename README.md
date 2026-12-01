@@ -8,13 +8,14 @@ Application mobile cross-platform (Android, iOS, Web) développée en **Flutter*
 
 1. [Aperçu & Architecture](#-aperçu--architecture)
 2. [Fonctionnalités par Rôle](#-fonctionnalités-par-rôle)
-3. [Stack Technique & Dépendances](#-stack-technique--dépendances)
-4. [Installation & Configuration](#-installation--configuration)
-5. [Configuration Supabase](#-configuration-supabase)
-6. [Procédure de Création du Compte Directeur](#-procédure-de-création-du-compte-directeur)
-7. [Guide de Test & Démonstration](#-guide-de-test--démonstration)
-8. [Commandes de Validation & Tests Automatisés](#-commandes-de-validation--tests-automatisés)
-9. [Historique des Commits Recommandé](#-historique-des-commits-recommandé)
+3. [Mini-IA & Assistant Gemini](#-mini-ia--assistant-gemini)
+4. [Documentation IA & Diagrammes UML](#-documentation-ia--diagrammes-uml)
+5. [Stack Technique & Dépendances](#-stack-technique--dépendances)
+6. [Installation & Configuration](#-installation--configuration)
+7. [Configuration Supabase](#-configuration-supabase)
+8. [Procédure de Création du Compte Directeur](#-procédure-de-création-du-compte-directeur)
+9. [Guide de Test & Démonstration](#-guide-de-test--démonstration)
+10. [Commandes de Validation & Tests Automatisés](#-commandes-de-validation--tests-automatisés)
 
 ---
 
@@ -41,12 +42,30 @@ lib/
 ```
 
 ### Principes Clés Respectés
-- **Clean Architecture & TDD** : Développement test-first (Red -> Green -> Refactor), 39 tests unitaires et widget.
-- **Offline-First** : Enregistrement local immédiat dans SQLite (`local_attendances`) avec UUIDs clients et indicateur `is_synced = 0`.
-- **Synchronisation automatique** : Dès détection de reconnexion réseau via `connectivity_plus`, `SyncService` synchronise les pointages en attente vers Supabase.
-- **Géolocalisation sécurisée** : Relevé GPS précis lors du pointage avec `geolocator`, retournant `null` si refusé ou désactivé (jamais `0.0, 0.0`).
-- **Temps Réel (Realtime)** : Synchronisation instantanée du tableau d'appel enseignant via les flux PostgreSQL Supabase (`.stream(primaryKey: ['id'])`).
-- **Sécurité RLS intégrale** : 100% des tables Supabase sont protégées par des politiques de Row Level Security (RLS) et des triggers empêchant l'escalade de privilèges.
+- **Clean Architecture & TDD** : Développement test-first, **66 tests unitaires et widget** (`flutter test`) et analyse statique sans warning (`flutter analyze`).
+- **Multiplateforme (Android & Chrome Web)** : Support natif Android (avec SQLite hors-ligne) et exécution fluide dans Chrome Web (`flutter run -d chrome`).
+- **Activation sécurisée des comptes** : Tout nouveau compte étudiant ou enseignant reste désactivé (`is_active = false`) jusqu'à activation explicite par le Directeur.
+- **Contrôle anti-chevauchement des séances** : Validation inline, vérification Supabase et trigger SQL empêchant deux séances simultanées pour le même enseignant ou la même classe.
+- **Absences enseignants (24h & sanction financière)** : Suivi des absences enseignants avec compte à rebours de 24h pour justifier, sous peine de retenue financière automatique sur salaire.
+- **Offline-First** : Enregistrement local immédiat dans SQLite (`local_attendances`) avec UUIDs clients et synchronisation automatique via `connectivity_plus`.
+- **Géolocalisation & IA Anti-Fraude GPS** : Relevé GPS lors du pointage + détection automatique d'anomalies de distance (formule de Haversine).
+- **Temps Réel (Realtime)** : Synchronisation instantanée du tableau d'appel enseignant via les flux PostgreSQL Supabase.
+- **Sécurité RLS intégrale** : 100% des tables Supabase et le bucket Storage `justifications` sont protégés par des politiques Row Level Security (RLS) et des triggers d'audit.
+
+---
+
+## 🤖 Mini-IA & Assistant Gemini
+
+- **Score IA Prédictif de Risque d'Élimination (0–100 %)** : affiché côté Directeur (`Stats`) et sous forme de **Conseil IA** côté Étudiant (`Mes Absences`).
+- **IA Anti-Fraude GPS** : signale les pointages hors zone (> 200 m) ou sans GPS dans l'écran `Faire l'appel`.
+- **Assistant IA Conversationnel (Directeur)** : connecté à l'API **Google Gemini** (ou Groq) avec contexte Supabase en direct + bascule automatique vers le moteur local hors-ligne.
+
+---
+
+## 📚 Documentation IA & Diagrammes UML
+
+- **[Documentation IA & Prompt Engineering (`docs/AI_DOCUMENTATION.md`)](docs/AI_DOCUMENTATION.md)** : comment le projet a été conçu, testé, corrigé et enrichi étape par étape avec l'IA, incluant tous les prompts utilisés et l'architecture Mini-IA.
+- **[Diagrammes UML Complets (`docs/UML_DIAGRAMS.md`)](docs/UML_DIAGRAMS.md)** : diagramme de classes global, diagrammes de cas d'utilisation et diagrammes de séquence pour chaque rôle (Directeur, Enseignant, Étudiant).
 
 ---
 

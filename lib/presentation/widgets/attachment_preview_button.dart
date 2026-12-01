@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
@@ -143,6 +144,10 @@ class _AttachmentPreviewButtonState extends State<AttachmentPreviewButton> {
   }
 
   Future<void> _downloadAndShare(String url) async {
+    if (kIsWeb) {
+      await _openExternally(url);
+      return;
+    }
     try {
       final client = HttpClient()..connectionTimeout = const Duration(seconds: 15);
       try {

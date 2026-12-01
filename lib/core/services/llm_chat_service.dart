@@ -1,7 +1,9 @@
   import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 import 'package:projet_absence/core/services/mini_ai_service.dart';
 import 'package:projet_absence/domain/entities/class_entity.dart';
@@ -39,6 +41,7 @@ class LlmChatResponse {
 /// Reads API key from local device config (`ai_config.json`) or `.env` (`GEMINI_API_KEY` / `GROQ_API_KEY`).
 class LlmChatService {
   static const _configFileName = 'mini_ai_config.json';
+  static String? _webRuntimeKey;
 
   static LlmProvider detectProvider(String? apiKey) {
     final key = apiKey?.trim() ?? '';
@@ -62,6 +65,7 @@ class LlmChatService {
   }
 
   static Future<File?> _getConfigFile() async {
+    if (kIsWeb) return null;
     try {
       final dir = await getApplicationDocumentsDirectory();
       return File('${dir.path}${Platform.pathSeparator}$_configFileName');
@@ -72,15 +76,20 @@ class LlmChatService {
 
   /// Loads API key saved on device, falling back to `.env` if defined.
   static Future<String?> loadApiKey() async {
-    try {
-      final file = await _getConfigFile();
-      if (file != null && await file.exists()) {
-        final raw = await file.readAsString();
-        final decoded = jsonDecode(raw) as Map<String, dynamic>;
-        final saved = (decoded['api_key'] as String?)?.trim();
-        if (saved != null && saved.isNotEmpty) return saved;
-      }
-    } catch (_) {}
+    if (kIsWeb && _webRuntimeKey != null && _webRuntimeKey!.isNotEmpty) {
+      return _webRuntimeKey;
+    }
+    if (!kIsWeb) {
+      try {
+        final file = await _getConfigFile();
+        if (file != null && await file.exists()) {
+          final raw = await file.readAsString();
+          final decoded = jsonDecode(raw) as Map<String, dynamic>;
+          final saved = (decoded['api_key'] as String?)?.trim();
+          if (saved != null && saved.isNotEmpty) return saved;
+        }
+      } catch (_) {}
+    }
 
     try {
       if (dotenv.isInitialized) {
@@ -99,9 +108,13 @@ class LlmChatService {
   }
 
   static Future<void> saveApiKey(String apiKey) async {
+    final trimmed = apiKey.trim();
+    if (kIsWeb) {
+      _webRuntimeKey = trimmed.isEmpty ? null : trimmed;
+      return;
+    }
     final file = await _getConfigFile();
     if (file == null) return;
-    final trimmed = apiKey.trim();
     if (trimmed.isEmpty) {
       if (await file.exists()) await file.delete();
       return;
@@ -315,20 +328,18 @@ class LlmChatService {
         'generationConfig': {'temperature': 0.4, 'maxOutputTokens': 700},
       });
 
-      final client = HttpClient()
-        ..connectionTimeout = const Duration(seconds: 12);
       try {
-        final request = await client.postUrl(uri);
-        request.headers.set(
-          HttpHeaders.contentTypeHeader,
-          'application/json; charset=utf-8',
-        );
-        request.headers.set('x-goog-api-key', apiKey);
-        request.add(utf8.encode(body));
-        final response = await request.close().timeout(
-          const Duration(seconds: 20),
-        );
-        final responseBody = await response.transform(utf8.decoder).join();
+        final response = await http
+            .post(
+              uri,
+              headers: {
+                'Content-Type': 'application/json; charset=utf-8',
+                'x-goog-api-key': apiKey,
+              },
+              body: body,
+            )
+            .timeout(const Duration(seconds: 20));
+        final responseBody = utf8.decode(response.bodyBytes);
 
         if (response.statusCode >= 200 && response.statusCode < 300) {
           final decoded = jsonDecode(responseBody) as Map<String, dynamic>;
@@ -365,8 +376,6 @@ class LlmChatService {
         }
       } on Exception catch (e) {
         lastError = e;
-      } finally {
-        client.close(force: true);
       }
     }
 
@@ -396,45 +405,39 @@ class LlmChatService {
       'max_tokens': 700,
     });
 
-    final client = HttpClient()
-      ..connectionTimeout = const Duration(seconds: 15);
-    try {
-      final request = await client.postUrl(uri);
-      request.headers.set(
-        HttpHeaders.contentTypeHeader,
-        'application/json; charset=utf-8',
-      );
-      request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $apiKey');
-      request.add(utf8.encode(body));
-      final response = await request.close().timeout(
-        const Duration(seconds: 25),
-      );
-      final responseBody = await response.transform(utf8.decoder).join();
+    final response = await http
+        .post(
+          uri,
+          headers: {
+            'Content-Type': 'application/json; charset=utf-8',
+            'Authorization': 'Bearer $apiKey',
+          },
+          body: body,
+        )
+        .timeout(const Duration(seconds: 25));
+    final responseBody = utf8.decode(response.bodyBytes);
 
-      if (response.statusCode >= 200 && response.statusCode < 300) {
-        final decoded = jsonDecode(responseBody) as Map<String, dynamic>;
-        final choices = decoded['choices'] as List<dynamic>?;
-        if (choices != null && choices.isNotEmpty) {
-          final msg =
-              (choices.first as Map<String, dynamic>)['message']
-                  as Map<String, dynamic>?;
-          final content = msg?['content'] as String?;
-          if (content != null && content.trim().isNotEmpty) {
-            return content.trim();
-          }
+    if (response.statusCode >= 200 && response.statusCode < 300) {
+      final decoded = jsonDecode(responseBody) as Map<String, dynamic>;
+      final choices = decoded['choices'] as List<dynamic>?;
+      if (choices != null && choices.isNotEmpty) {
+        final msg =
+            (choices.first as Map<String, dynamic>)['message']
+                as Map<String, dynamic>?;
+        final content = msg?['content'] as String?;
+        if (content != null && content.trim().isNotEmpty) {
+          return content.trim();
         }
-        throw Exception('Réponse vide du modèle IA.');
       }
-
-      String errMsg = 'HTTP ${response.statusCode}';
-      try {
-        final decoded = jsonDecode(responseBody) as Map<String, dynamic>;
-        final err = decoded['error'] as Map<String, dynamic>?;
-        if (err?['message'] != null) errMsg = err!['message'] as String;
-      } catch (_) {}
-      throw Exception(errMsg);
-    } finally {
-      client.close(force: true);
+      throw Exception('Réponse vide du modèle IA.');
     }
+
+    String errMsg = 'HTTP ${response.statusCode}';
+    try {
+      final decoded = jsonDecode(responseBody) as Map<String, dynamic>;
+      final err = decoded['error'] as Map<String, dynamic>?;
+      if (err?['message'] != null) errMsg = err!['message'] as String;
+    } catch (_) {}
+    throw Exception(errMsg);
   }
 }

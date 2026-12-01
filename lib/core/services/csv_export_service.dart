@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -77,6 +78,9 @@ class CsvExportService {
   /// Saves the CSV string to the device.
   /// On Android, saves directly to the public Download folder if accessible.
   Future<String> saveCsvToDevice(String csvContent, String filename) async {
+    if (kIsWeb) {
+      return 'Copié dans le presse-papiers ($filename)';
+    }
     // 1. Try public Download folder on Android
     try {
       final downloadDir = Directory('/storage/emulated/0/Download');

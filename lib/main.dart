@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:projet_absence/core/constants/app_constants.dart';
@@ -52,8 +53,16 @@ Future<void> main() async {
   final client = Supabase.instance.client;
 
   // Local SQLite and Geolocation services (Phase 5)
-  final localAttendanceService = LocalAttendanceService();
-  await localAttendanceService.initDatabase();
+  // SQLite (sqflite) is mobile-only; on Flutter Web, operate directly against Supabase.
+  LocalAttendanceService? localAttendanceService;
+  if (!kIsWeb) {
+    try {
+      localAttendanceService = LocalAttendanceService();
+      await localAttendanceService.initDatabase();
+    } catch (_) {
+      localAttendanceService = null;
+    }
+  }
 
   const geolocationService = GeolocatorServiceImpl();
 
@@ -68,10 +77,13 @@ Future<void> main() async {
   final teacherRemoteDataSource =
       SupabaseTeacherRemoteDataSource(client: client);
 
-  final syncService = SyncService(
-    localAttendanceService: localAttendanceService,
-    remoteDataSource: teacherRemoteDataSource,
-  )..startAutoSync();
+  SyncService? syncService;
+  if (localAttendanceService != null) {
+    syncService = SyncService(
+      localAttendanceService: localAttendanceService,
+      remoteDataSource: teacherRemoteDataSource,
+    )..startAutoSync();
+  }
 
   final teacherRepository = TeacherRepositoryImpl(
     remoteDataSource: teacherRemoteDataSource,
